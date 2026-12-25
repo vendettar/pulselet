@@ -5,6 +5,8 @@ pub(super) struct Counters {
     // Numeric en suffix avoids allocating interface names on every sample.
     previous: HashMap<u32, (u64, u64)>,
     next: HashMap<u32, (u64, u64)>,
+    pub(super) received: f64,
+    pub(super) sent: f64,
 }
 
 impl Counters {
@@ -31,6 +33,9 @@ impl Counters {
             }
         }
         std::mem::swap(&mut self.previous, &mut self.next);
+        // Keep actual deltas across sleep even when the rate is suppressed.
+        self.received += down;
+        self.sent += up;
         if seconds > 0. && seconds <= 30. {
             (down / seconds, up / seconds)
         } else {
@@ -54,6 +59,15 @@ mod tests {
             );
             assert_eq!(state.update([("en0", 120, 50)].into_iter(), 2.), (10., 0.));
         }
+    }
+
+    #[test]
+    fn totals_exclude_baseline_and_counter_resets() {
+        let mut state = Counters::default();
+        for (rx, tx) in [(100, 80), (120, 110), (0, 10), (7, 20)] {
+            state.update([("en1", rx, tx)].into_iter(), 60.);
+        }
+        assert_eq!((state.received, state.sent), (27., 40.));
     }
 
     #[test]

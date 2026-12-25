@@ -5,29 +5,28 @@ struct SettingsBar: View {
   @AppStorage(Preference.metric) var metric = Metric.cpu
   @AppStorage(Preference.compact) var compact = false
   @AppStorage(Preference.alerts) var alerts = true
+
   var body: some View {
-    if !loginItem.problem.isEmpty { Text(loginItem.problem).foregroundStyle(.orange) }
-    HStack {
-      Menu {
-        Picker(Copy.metric, selection: $metric) {
-          ForEach(Metric.allCases, id: \.self) { Text($0.display.name).tag($0) }
-        }
+    VStack(spacing: 12) {
+      Picker(Copy.metric, selection: $metric) {
+        ForEach(Metric.allCases, id: \.self) { Text($0.display.name).tag($0) }
+      }.pickerStyle(.segmented)
+      HStack {
         Toggle(Copy.iconOnly, isOn: $compact)
+        Spacer()
         Toggle(Copy.alerts, isOn: $alerts)
-        Toggle(
-          Copy.login,
-          isOn: Binding(
-            get: { loginItem.login },
-            set: loginItem.setLogin))
-      } label: {
-        Label(Copy.settings, systemImage: "gearshape")
-      }.fixedSize()
-      Spacer()
-      Button(Copy.activity) {
-        NSWorkspace.shared.open(
-          URL(fileURLWithPath: "/System/Applications/Utilities/Activity Monitor.app"))
+        Spacer()
+        Toggle(Copy.login, isOn: Binding(get: { loginItem.login }, set: loginItem.setLogin))
+      }.toggleStyle(.checkbox)
+      if !loginItem.problem.isEmpty { Text(loginItem.problem).foregroundStyle(.orange) }
+      HStack {
+        Button(Copy.activity) {
+          NSWorkspace.shared.open(
+            URL(fileURLWithPath: "/System/Applications/Utilities/Activity Monitor.app"))
+        }
+        Spacer()
+        Button(Copy.quit) { NSApp.terminate(nil) }
       }
-      Button(Copy.quit) { NSApp.terminate(nil) }
     }.controlSize(.small)
   }
 }

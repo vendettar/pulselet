@@ -3,8 +3,12 @@ import Foundation
 
 @MainActor
 final class Meter: ObservableObject {
-  @Published var samples: [PulseReading] = []
-  init() {
+  @Published private(set) var samples: [PulseReading] = []
+  private var started = false
+
+  func start() {
+    guard !started else { return }
+    started = true
     Thread.detachNewThread { [weak self] in
       _ = pulse_read()
       Thread.sleep(forTimeInterval: 0.5)

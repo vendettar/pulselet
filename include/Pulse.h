@@ -9,5 +9,9 @@ typedef struct {
     double diskTotal;
     double download;
     double upload;
+    double received;
+    double sent;
+    double swapUsed;
+    double uptime;
 } PulseReading;
 PulseReading pulse_read(void);

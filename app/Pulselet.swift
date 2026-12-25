@@ -1,14 +1,21 @@
-import SwiftUI
+import AppKit
 
-@main struct Pulselet: App {
-  // Only the live views subscribe. Rebuilding the scene interrupts menu tracking.
-  private let meter = Meter()
+@main
+@MainActor
+final class Pulselet: NSObject, NSApplicationDelegate {
+  private var controller: StatusController?
 
-  var body: some Scene {
-    MenuBarExtra {
-      Panel(meter: meter)
-    } label: {
-      StatusLabel(meter: meter)
-    }.menuBarExtraStyle(.window)
+  static func main() {
+    let app = NSApplication.shared
+    let delegate = Pulselet()
+    app.delegate = delegate
+    app.setActivationPolicy(.accessory)
+    withExtendedLifetime(delegate) { app.run() }
+  }
+
+  func applicationDidFinishLaunching(_ notification: Notification) {
+    let meter = Meter()
+    controller = StatusController(meter: meter)
+    meter.start()
   }
 }

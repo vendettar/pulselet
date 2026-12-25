@@ -1,6 +1,7 @@
 import Foundation
 
 func speed(_ n: Double) -> String {
+  if n >= 1e9 { return String(format: "%.2f GB/s", n / 1e9) }
   if n >= 1e6 { return String(format: "%.1f MB/s", n / 1e6) }
   return String(format: "%.0f KB/s", n / 1000)
 }
@@ -30,5 +31,30 @@ extension PulseReading {
     let n = value(metric)
     guard n.isFinite, n >= 0 else { return "—" }
     return metric.percentage ? String(format: "%.0f%%", n) : speed(n)
+  }
+}
+
+extension PulseReading {
+  var uptimeLabel: String {
+    let minutes = Int(uptime / 60)
+    return String(format: Copy.duration, minutes / 1440, minutes / 60 % 24, minutes % 60)
+  }
+
+  var memoryLabel: String {
+    String(format: "%.1f / %.1f GiB", memoryUsed / 1_073_741_824, memoryTotal / 1_073_741_824)
+  }
+
+  var swapLabel: String {
+    String(format: "%.0f MiB", swapUsed / 1_048_576)
+  }
+
+  var trafficLabel: String {
+    "↓ " + Self.volume(received) + "   ↑ " + Self.volume(sent)
+  }
+
+  static func volume(_ bytes: Double) -> String {
+    if bytes >= 1e9 { return String(format: "%.2f GB", bytes / 1e9) }
+    if bytes >= 1e6 { return String(format: "%.1f MB", bytes / 1e6) }
+    return String(format: "%.0f KB", bytes / 1000)
   }
 }

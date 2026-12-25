@@ -55,6 +55,11 @@ class PracticeTests(unittest.TestCase):
             self.assertTrue(list(swift_issues(path, code)))
         self.assertFalse(list(swift_issues('Views/LiveReadings.swift', code)))
 
+    def test_menu_tracking(self):
+        for code in ['Menu {', 'MenuBarExtra {']:
+            self.assertTrue(list(swift_issues('Views/SettingsBar.swift', code)))
+        self.assertFalse(list(swift_issues('Views/SettingsBar.swift', 'Picker(title) {')))
+
     def test_hot_paths(self):
         for code in ['items.filter { $0.active }.count', 'let f = DateFormatter()',
                      'try! Data(contentsOf: url)']:

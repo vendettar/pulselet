@@ -9,6 +9,7 @@ struct LiveReadings: View {
         MetricRow(metric: metric, current: current, samples: meter.samples)
       }
       Divider()
+      Details(reading: current)
       let v = current
       if v.diskTotal > 0 {
         HStack {

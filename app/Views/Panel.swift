@@ -4,7 +4,7 @@ struct Panel: View {
   let meter: Meter
   @AppStorage(Preference.interval) var interval = 1
   var body: some View {
-    VStack(spacing: 16) {
+    VStack(spacing: 12) {
       HStack {
         Image(systemName: "waveform.path.ecg").foregroundStyle(.teal)
         Text("Pulselet").font(.system(size: 17, weight: .bold, design: .rounded))
@@ -21,6 +21,6 @@ struct Panel: View {
         }.labelsHidden().pickerStyle(.segmented).frame(width: 168)
       }
       SettingsBar()
-    }.padding(20).frame(width: 360)
+    }.padding(20).frame(width: 390)
   }
 }

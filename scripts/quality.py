@@ -46,6 +46,7 @@ def swift_issues(path, text):
         yield f'app/{path}: source outside supported build directories'
     stable = path in {'Pulselet.swift', 'Views/Panel.swift', 'Views/SettingsBar.swift'}
     rules = [
+        (r'\b(MenuBarExtra|Menu)\s*[(\{]', 'keep menu tracking separate from live updates', stable),
         (r'@(ObservedObject|StateObject)\s+(?:private\s+)?(?:let|var)\s+\w+\s*[:=]\s*Meter\b',
          'keep sample subscriptions out of settings and the scene', stable),
         (r'\.filter\s*\{[^{}]*\}\s*\.count\b', 'avoid allocating filtered arrays to count', True),

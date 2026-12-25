@@ -14,7 +14,7 @@ struct Monitor {
     gpu: Option<gpu::GpuSampler>,
 }
 
-// C ABI shared with Pulse.h. Memory and disk are bytes, network is bytes/s.
+// C ABI shared with Pulse.h. Memory and disk are bytes, rates are bytes/s, totals are bytes and uptime is seconds.
 #[repr(C)]
 pub struct PulseReading {
     cpu: f64,
@@ -25,6 +25,10 @@ pub struct PulseReading {
     disk_total: f64,
     download: f64,
     upload: f64,
+    received: f64,
+    sent: f64,
+    swap_used: f64,
+    uptime: f64,
 }
 
 impl Monitor {
@@ -61,6 +65,10 @@ impl Monitor {
             disk_total: size,
             download: rx,
             upload: tx,
+            received: self.counters.received,
+            sent: self.counters.sent,
+            swap_used: self.system.used_swap() as f64,
+            uptime: System::uptime() as f64,
         }
     }
 }
