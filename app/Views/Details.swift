@@ -8,7 +8,6 @@ struct Details: View {
       LabeledContent(Copy.uptime, value: reading.uptimeLabel)
       LabeledContent(Copy.memory, value: reading.memoryLabel)
       LabeledContent(Copy.swap, value: reading.swapLabel)
-      LabeledContent(Copy.traffic, value: reading.trafficLabel)
     }.font(.callout).monospacedDigit()
   }
 }

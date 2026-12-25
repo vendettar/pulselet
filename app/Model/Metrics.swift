@@ -49,12 +49,42 @@ extension PulseReading {
   }
 
   var trafficLabel: String {
-    "↓ " + Self.volume(received) + "   ↑ " + Self.volume(sent)
+    "↑ " + Self.volume(sent) + "   ↓ " + Self.volume(received)
   }
 
   static func volume(_ bytes: Double) -> String {
     if bytes >= 1e9 { return String(format: "%.2f GB", bytes / 1e9) }
     if bytes >= 1e6 { return String(format: "%.1f MB", bytes / 1e6) }
     return String(format: "%.0f KB", bytes / 1000)
+  }
+}
+
+// Persisted values 3 and 4 used to select individual network directions.
+enum MonitorModule: Int, CaseIterable {
+  case cpu = 0
+  case memory = 1
+  case gpu = 2
+  case network = 3
+
+  var singleMetric: Metric? {
+    switch self {
+    case .cpu: .cpu
+    case .memory: .memory
+    case .gpu: .gpu
+    case .network: nil
+    }
+  }
+}
+
+struct NetworkLines: Equatable {
+  let upload: String
+  let download: String
+
+  var top: String { "↑ " + upload }
+  var bottom: String { "↓ " + download }
+
+  init(_ reading: PulseReading?) {
+    upload = reading?.label(.upload) ?? "…"
+    download = reading?.label(.download) ?? "…"
   }
 }

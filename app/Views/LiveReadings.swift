@@ -5,9 +5,10 @@ struct LiveReadings: View {
   @AppStorage(Preference.alerts) var alerts = true
   var body: some View {
     if let current = meter.samples.last {
-      ForEach(Metric.allCases, id: \.self) { metric in
+      ForEach(MonitorModule.allCases.compactMap(\.singleMetric), id: \.self) { metric in
         MetricRow(metric: metric, current: current, samples: meter.samples)
       }
+      NetworkModule(current: current, samples: meter.samples)
       Divider()
       Details(reading: current)
       let v = current

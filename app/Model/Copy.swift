@@ -1,6 +1,7 @@
 // All Chinese user-facing copy lives here, including variable labels.
 enum Copy {
   static let memory = "内存"
+  static let network = "网络"
   static let download = "下载"
   static let upload = "上传"
   static let uptime = "系统已运行"

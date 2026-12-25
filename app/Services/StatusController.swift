@@ -8,13 +8,25 @@ struct StatusContent: Equatable {
   let description: String
   let width: CGFloat
 
-  init(metric: Metric, compact: Bool, alerts: Bool, reading: PulseReading?) {
-    let warning = alerts && metric.percentage && (reading?.value(metric) ?? 0) >= 81
-    icon = warning ? "exclamationmark.triangle.fill" : metric.display.icon
-    let value = reading?.label(metric) ?? "…"
-    description = metric.display.name + " " + value
-    title = compact ? "" : value
-    width = compact ? 32 : (metric.percentage ? 74 : 116)
+  let network: NetworkLines?
+
+  init(module: MonitorModule, compact: Bool, alerts: Bool, reading: PulseReading?) {
+    if let metric = module.singleMetric {
+      let warning = alerts && (reading?.value(metric) ?? 0) >= 81
+      icon = warning ? "exclamationmark.triangle.fill" : metric.display.icon
+      let value = reading?.label(metric) ?? "…"
+      description = metric.display.name + " " + value
+      title = compact ? "" : value
+      width = compact ? 32 : 74
+      network = nil
+    } else {
+      let lines = NetworkLines(reading)
+      icon = "arrow.up.arrow.down"
+      description = Copy.upload + " " + lines.top + "\n" + Copy.download + " " + lines.bottom
+      title = ""
+      width = compact ? 32 : 116
+      network = compact ? nil : lines
+    }
   }
 }
 
@@ -32,6 +44,9 @@ final class StatusController: NSObject, NSPopoverDelegate {
     self.meter = meter
     self.defaults = defaults
     super.init()
+    if defaults.integer(forKey: Preference.metric) == Metric.upload.rawValue {
+      defaults.set(MonitorModule.network.rawValue, forKey: Preference.metric)
+    }
     defaults.register(defaults: [Preference.alerts: true])
     popover.behavior = .transient
     popover.delegate = self
@@ -53,17 +68,19 @@ final class StatusController: NSObject, NSPopoverDelegate {
   }
 
   private func refresh(_ reading: PulseReading?) {
-    let metric = Metric(rawValue: defaults.integer(forKey: Preference.metric)) ?? .cpu
+    let module = MonitorModule(rawValue: defaults.integer(forKey: Preference.metric)) ?? .cpu
     apply(
       StatusContent(
-        metric: metric, compact: defaults.bool(forKey: Preference.compact),
+        module: module, compact: defaults.bool(forKey: Preference.compact),
         alerts: defaults.bool(forKey: Preference.alerts), reading: reading))
   }
 
   // Keep the status item and the presentation hierarchy alive across samples.
   func apply(_ content: StatusContent) {
     guard content != previous, let button = item.button else { return }
-    if content.icon != previous?.icon {
+    if let network = content.network {
+      button.image = network.image()
+    } else if content.icon != previous?.icon || previous?.network != nil {
       button.image = NSImage(systemSymbolName: content.icon, accessibilityDescription: nil)
     }
     if content.title != previous?.title { button.title = content.title }

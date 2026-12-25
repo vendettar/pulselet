@@ -2,14 +2,16 @@ import SwiftUI
 
 struct SettingsBar: View {
   @StateObject private var loginItem = LoginItem()
-  @AppStorage(Preference.metric) var metric = Metric.cpu
+  @AppStorage(Preference.metric) var metric = MonitorModule.cpu
   @AppStorage(Preference.compact) var compact = false
   @AppStorage(Preference.alerts) var alerts = true
 
   var body: some View {
     VStack(spacing: 12) {
       Picker(Copy.metric, selection: $metric) {
-        ForEach(Metric.allCases, id: \.self) { Text($0.display.name).tag($0) }
+        ForEach(MonitorModule.allCases, id: \.self) {
+          Text($0.singleMetric?.display.name ?? Copy.network).tag($0)
+        }
       }.pickerStyle(.segmented)
       HStack {
         Toggle(Copy.iconOnly, isOn: $compact)
