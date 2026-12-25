@@ -18,7 +18,9 @@ struct SettingsBar: View {
         Spacer()
         Toggle(Copy.alerts, isOn: $alerts)
         Spacer()
-        Toggle(Copy.login, isOn: Binding(get: { loginItem.login }, set: loginItem.setLogin))
+        Toggle(
+          Copy.login,
+          isOn: Binding(get: { loginItem.login }, set: { enabled in loginItem.setLogin(enabled) }))
       }.toggleStyle(.checkbox)
       if !loginItem.problem.isEmpty { Text(loginItem.problem).foregroundStyle(.orange) }
       HStack {
