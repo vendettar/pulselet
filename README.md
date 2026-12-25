@@ -24,3 +24,24 @@ open target/Pulselet.app
 ## 致谢
 
 基于 [Better Resource Monitor](https://github.com/alexx855/better-resource-monitor/tree/9ef1b551e439b74c4d2c239c84bca7770ef7b774) 的 macOS GPU 采集模块独立开发，保留 Alex Pedersen 的 MIT 许可。其余采样逻辑和界面独立实现。
+
+## 目录与质量检查
+
+- `src/` 负责 Rust 采集，网络速率与磁盘读取各有独立模块。`include/Pulse.h` 声明 Swift 桥接接口。
+- `app/Model/` 放指标计算、格式化和设置定义。`app/Services/` 管理采样线程与登录项。`app/Views/` 负责显示和交互。
+- `tests/` 从 Swift 调用 Rust 静态库。`scripts/` 放项目检查和检查器回归测试，仅需要 Python 3 标准库。
+
+在仓库根目录运行以下命令。使用 Rust stable、Clippy、rustfmt、Swift 6 和 swift format。
+
+| 命令 | 用途 |
+| --- | --- |
+| `make hooks` | 为当前克隆启用版本库内的 Git 钩子 |
+| `make fmt` | 格式化 Rust 与 Swift |
+| `make contracts` | 检查桥接字段、版本、偏好键和 Swift 分层 |
+| `make tools` | 运行检查脚本的正反例测试 |
+| `make lint` | 加上两种语言的静态检查和脚本语法检查 |
+| `make check` | 执行 CI 全流程，包括实机采样、打包、签名验证和桥接测试 |
+
+提交前根据暂存区的文件路径选择检查，推送前在临时目录验证将要推送的提交。快照构建会重新编译依赖。新克隆需执行一次 `make hooks`。CI 独立运行 `make check`。
+
+桥接检查只支持当前的扁平 f64 结构体和每行一个 double 的头文件格式。Swift 分层检查按源码行匹配常见违规调用，不能覆盖所有别名和多行写法。新增规则时请同步添加回归样例。

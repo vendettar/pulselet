@@ -1,0 +1,11 @@
+#!/bin/bash
+set -euo pipefail
+while read -r ref local_sha remote_ref remote_sha; do
+  [[ "$local_sha" =~ ^0+$ ]] && continue
+  if git cat-file -e "$remote_sha^{tree}" 2>/dev/null; then
+    git diff --check "$remote_sha" "$local_sha"
+  else
+    git show --check --format= "$local_sha"
+  fi
+  bash scripts/snapshot.sh "$local_sha" check
+done

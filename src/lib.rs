@@ -1,5 +1,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
+mod disk;
 mod gpu;
+mod network;
 use std::{cell::RefCell, collections::HashMap, time::Instant};
 use sysinfo::{Networks, System};
 
@@ -10,24 +12,6 @@ struct Monitor {
     last: Option<Instant>,
     previous: HashMap<String, (u64, u64)>,
     gpu: Option<gpu::GpuSampler>,
-}
-
-fn rates(
-    old: &HashMap<String, (u64, u64)>,
-    new: &HashMap<String, (u64, u64)>,
-    secs: f64,
-) -> (f64, f64) {
-    if !secs.is_finite() || secs <= 0. || secs > 30. {
-        return (0., 0.);
-    }
-    new.iter()
-        .filter_map(|(name, (rx, tx))| {
-            let (a, b) = old.get(name)?;
-            Some((rx.saturating_sub(*a), tx.saturating_sub(*b)))
-        })
-        .fold((0., 0.), |(r, t), (x, y)| {
-            (r + x as f64 / secs, t + y as f64 / secs)
-        })
 }
 
 // C ABI shared with Pulse.h. Memory and disk are bytes, network is bytes/s.
@@ -59,18 +43,9 @@ impl Monitor {
             .filter(|(n, _)| n.starts_with("en") && n[2..].parse::<u32>().is_ok())
             .map(|(n, d)| (n.clone(), (d.total_received(), d.total_transmitted())))
             .collect();
-        let (rx, tx) = rates(&self.previous, &next, elapsed);
+        let (rx, tx) = network::rates(&self.previous, &next, elapsed);
         self.previous = next;
-        let mut fs: libc::statfs = unsafe { std::mem::zeroed() };
-        let (free, size) =
-            if unsafe { libc::statfs(c"/System/Volumes/Data".as_ptr(), &mut fs) } == 0 {
-                (
-                    fs.f_bavail as f64 * fs.f_bsize as f64,
-                    fs.f_blocks as f64 * fs.f_bsize as f64,
-                )
-            } else {
-                (-1., -1.)
-            };
+        let (free, size) = disk::capacity();
         if self.gpu.is_none() {
             self.gpu = gpu::GpuSampler::new();
         }
@@ -101,22 +76,6 @@ pub extern "C" fn pulse_read() -> PulseReading {
     STATE.with(|m| m.borrow_mut().read())
 }
 
-#[test]
-fn invalid_intervals() {
-    let a = HashMap::from([("en0".into(), (0, 0))]);
-    let b = HashMap::from([("en0".into(), (100, 50))]);
-    for seconds in [0., -1., f64::NAN, f64::INFINITY, 31.] {
-        assert_eq!(rates(&a, &b, seconds), (0., 0.));
-    }
-}
-
-#[test]
-fn network_changes() {
-    let a = HashMap::from([("en0".into(), (500, 100))]);
-    let b = HashMap::from([("en0".into(), (10, 300)), ("en1".into(), (800, 900))]);
-    assert_eq!(rates(&a, &b, 2.), (0., 100.));
-    assert_eq!(rates(&a, &b, 60.), (0., 0.));
-}
 #[test]
 fn live() {
     let mut m = Monitor::default();

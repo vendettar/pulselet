@@ -11,3 +11,8 @@ crate-type=["staticlib"]
 core-foundation="0.10"
 sysinfo={version="0.39.3", default-features=false, features=["system","network","apple-app-store"]}
 libc="0.2"
+
+[lints.clippy]
+excessive_nesting = "deny"
+unwrap_used = "deny"
+expect_used = "deny"

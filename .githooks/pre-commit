@@ -1,0 +1,12 @@
+#!/bin/bash
+set -euo pipefail
+git diff --cached --check
+files=$(git diff --cached --name-only --no-renames)
+targets=()
+if grep -Eq '^(src/|Cargo\.|clippy.toml)' <<<"$files"; then targets+=(rust); fi
+if grep -Eq '^(app/|tests/|include/)' <<<"$files"; then targets+=(swift); fi
+if grep -Eq '^(scripts/|\.githooks/|Makefile|.*\.sh$|\.github/)' <<<"$files"; then targets=(lint); fi
+if (( ${#targets[@]} )); then
+  # Validate the index even if a file is only partially staged.
+  bash scripts/snapshot.sh "$(git write-tree)" contracts "${targets[@]}"
+fi
