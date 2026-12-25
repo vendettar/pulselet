@@ -10,15 +10,14 @@ brew install --cask vendettar/pulselet/pulselet
 
 网络只统计 en 加数字的接口，按实际采样间隔计算。上下行曲线各自缩放，休眠超过 30 秒后重置速率。GPU 不可用时显示横线。磁盘用量基于 Data 卷。
 
-首版使用本地临时签名，未公证。系统可能阻止首次启动。可在信任源码的前提下自行构建。
+当前版本使用本地临时签名，未公证。系统可能阻止首次启动。可在信任源码的前提下自行构建。
 
 ## 本机构建
 
 需要 Apple Silicon、Rust 和带 macOS SDK 的 Swift 工具链。
 
 ```sh
-cargo test --locked
-bash build.sh
+bash check.sh
 open target/Pulselet.app
 ```
 

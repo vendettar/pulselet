@@ -1,3 +1,4 @@
+#![deny(unsafe_op_in_unsafe_fn)]
 mod gpu;
 use std::{cell::RefCell, collections::HashMap, time::Instant};
 use sysinfo::{Networks, System};
@@ -16,7 +17,7 @@ fn rates(
     new: &HashMap<String, (u64, u64)>,
     secs: f64,
 ) -> (f64, f64) {
-    if secs <= 0. || secs > 30. {
+    if !secs.is_finite() || secs <= 0. || secs > 30. {
         return (0., 0.);
     }
     new.iter()
@@ -29,8 +30,21 @@ fn rates(
         })
 }
 
+// C ABI shared with Pulse.h. Memory and disk are bytes, network is bytes/s.
+#[repr(C)]
+pub struct PulseReading {
+    cpu: f64,
+    memory_used: f64,
+    memory_total: f64,
+    gpu: f64,
+    disk_free: f64,
+    disk_total: f64,
+    download: f64,
+    upload: f64,
+}
+
 impl Monitor {
-    fn read(&mut self) -> [f64; 8] {
+    fn read(&mut self) -> PulseReading {
         self.system.refresh_cpu_usage();
         self.system.refresh_memory();
         self.nets.refresh(true);
@@ -60,26 +74,40 @@ impl Monitor {
         if self.gpu.is_none() {
             self.gpu = gpu::GpuSampler::new();
         }
-        [
-            self.system.global_cpu_usage() as f64,
-            self.system.used_memory() as f64,
-            self.system.total_memory() as f64,
-            self.gpu.as_mut().and_then(|g| g.sample()).unwrap_or(-1.) as f64,
-            free,
-            size,
-            rx,
-            tx,
-        ]
+        PulseReading {
+            cpu: self.system.global_cpu_usage().into(),
+            memory_used: self.system.used_memory() as f64,
+            memory_total: self.system.total_memory() as f64,
+            gpu: self
+                .gpu
+                .as_mut()
+                .and_then(|g| g.sample())
+                .unwrap_or(-1.)
+                .into(),
+            disk_free: free,
+            disk_total: size,
+            download: rx,
+            upload: tx,
+        }
     }
 }
 
-thread_local! {static STATE:RefCell<Monitor>=RefCell::new(Monitor::default());}
+thread_local! {
+    static STATE: RefCell<Monitor> = RefCell::new(Monitor::default());
+}
 
-/// # Safety
-/// Caller supplies eight writable doubles and samples on one thread.
 #[no_mangle]
-pub unsafe extern "C" fn pulse_read(out: *mut f64) {
-    STATE.with(|m| out.copy_from_nonoverlapping(m.borrow_mut().read().as_ptr(), 8))
+pub extern "C" fn pulse_read() -> PulseReading {
+    STATE.with(|m| m.borrow_mut().read())
+}
+
+#[test]
+fn invalid_intervals() {
+    let a = HashMap::from([("en0".into(), (0, 0))]);
+    let b = HashMap::from([("en0".into(), (100, 50))]);
+    for seconds in [0., -1., f64::NAN, f64::INFINITY, 31.] {
+        assert_eq!(rates(&a, &b, seconds), (0., 0.));
+    }
 }
 
 #[test]
@@ -95,6 +123,5 @@ fn live() {
     m.read();
     std::thread::sleep(std::time::Duration::from_secs(1));
     let v = m.read();
-    println!("{v:?}");
-    assert!(v[2] > 0. && v[5] > 0. && (0.0..=100.).contains(&v[0]));
+    assert!(v.memory_total > 0. && v.disk_total > 0. && (0.0..=100.).contains(&v.cpu));
 }

@@ -5,7 +5,7 @@ cargo build --release --locked
 app=target/Pulselet.app
 mkdir -p "$app/Contents/MacOS"
 cp Info.plist "$app/Contents/"
-swiftc -target arm64-apple-macos13.0 -O -parse-as-library -import-objc-header Pulse.h Pulse.swift target/release/libpulselet.a -framework IOKit -framework SystemConfiguration -framework CoreFoundation -framework Security -o "$app/Contents/MacOS/Pulselet"
+swiftc -swift-version 6 -warnings-as-errors -target arm64-apple-macos13.0 -O -parse-as-library -import-objc-header Pulse.h Metrics.swift Pulse.swift target/release/libpulselet.a -framework IOKit -framework SystemConfiguration -framework CoreFoundation -framework Security -o "$app/Contents/MacOS/Pulselet"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 ditto -c -k --keepParent "$app" target/Pulselet-arm64.zip

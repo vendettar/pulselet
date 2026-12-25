@@ -6,9 +6,9 @@
 mod macos {
     use std::ffi::c_void;
 
-    use core_foundation::base::{kCFAllocatorDefault, CFRelease, CFTypeRef};
+    use core_foundation::base::{kCFAllocatorDefault, CFGetTypeID, CFRelease, CFTypeRef};
     use core_foundation::dictionary::{
-        CFDictionaryGetValue, CFDictionaryRef, CFMutableDictionaryRef,
+        CFDictionaryGetTypeID, CFDictionaryGetValue, CFDictionaryRef, CFMutableDictionaryRef,
     };
     use core_foundation::string::{
         kCFStringEncodingUTF8, CFStringCreateWithBytesNoCopy, CFStringRef,
@@ -50,7 +50,7 @@ mod macos {
         fn CFNumberGetValue(number: CFTypeRef, the_type: isize, value_ptr: *mut c_void) -> u8;
     }
 
-    fn cfstr(val: &str) -> CFStringRef {
+    fn cfstr(val: &'static str) -> CFStringRef {
         unsafe {
             CFStringCreateWithBytesNoCopy(
                 kCFAllocatorDefault,
@@ -63,9 +63,12 @@ mod macos {
         }
     }
 
-    fn cfdict_get_val(dict: CFDictionaryRef, key: &str) -> Option<CFTypeRef> {
+    fn cfdict_get_val(dict: CFDictionaryRef, key: &'static str) -> Option<CFTypeRef> {
         unsafe {
             let key = cfstr(key);
+            if key.is_null() {
+                return None;
+            }
             let val = CFDictionaryGetValue(dict, key as _);
             CFRelease(key as _);
 
@@ -88,8 +91,14 @@ mod macos {
 
             let result = cfdict_get_val(props as CFDictionaryRef, "PerformanceStatistics")
                 .and_then(|stats_ptr| {
+                    if CFGetTypeID(stats_ptr) != CFDictionaryGetTypeID() {
+                        return None;
+                    }
                     let util_ref =
                         cfdict_get_val(stats_ptr as CFDictionaryRef, "Device Utilization %")?;
+                    if CFGetTypeID(util_ref) != core_foundation::number::CFNumberGetTypeID() {
+                        return None;
+                    }
                     let mut value: i64 = 0;
                     let ok = CFNumberGetValue(
                         util_ref,
