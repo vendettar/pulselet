@@ -1,0 +1,13 @@
+[package]
+name="pulselet"
+version="0.1.0"
+edition="2021"
+license="MIT"
+
+[lib]
+crate-type=["staticlib"]
+
+[dependencies]
+core-foundation="0.10"
+sysinfo={version="0.39.3", default-features=false, features=["system","network","apple-app-store"]}
+libc="0.2"
