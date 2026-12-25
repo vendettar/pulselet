@@ -10,7 +10,7 @@ enum Copy {
   static let duration = "%d 天 %02d 小时 %02d 分"
   static let disk = "启动磁盘"
   static let loading = "正在采样…"
-  static let metric = "菜单栏指标"
+  static let metric = "菜单栏模块"
   static let iconOnly = "只显示图标"
   static let alerts = "高负载提醒"
   static let login = "登录时启动"

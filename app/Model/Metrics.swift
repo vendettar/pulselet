@@ -66,12 +66,30 @@ enum MonitorModule: Int, CaseIterable {
   case gpu = 2
   case network = 3
 
+  var selection: ModuleSelection { ModuleSelection(rawValue: 1 << rawValue) }
+
   var singleMetric: Metric? {
     switch self {
     case .cpu: .cpu
     case .memory: .memory
     case .gpu: .gpu
     case .network: nil
+    }
+  }
+}
+
+extension ModuleSelection {
+  var modules: [MonitorModule] {
+    MonitorModule.allCases.filter(contains)
+  }
+
+  static func migrateSingleSelection(_ value: Int) -> Self {
+    switch value {
+    case 0: .cpu
+    case 1: .memory
+    case 2: .gpu
+    case 3, 4: .network
+    default: .cpu
     }
   }
 }

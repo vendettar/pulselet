@@ -2,17 +2,18 @@ import SwiftUI
 
 struct SettingsBar: View {
   @StateObject private var loginItem = LoginItem()
-  @AppStorage(Preference.metric) var metric = MonitorModule.cpu
+  @AppStorage(Preference.modules) private var moduleMask = ModuleSelection.cpu.rawValue
   @AppStorage(Preference.compact) var compact = false
   @AppStorage(Preference.alerts) var alerts = true
 
   var body: some View {
     VStack(spacing: 12) {
-      Picker(Copy.metric, selection: $metric) {
-        ForEach(MonitorModule.allCases, id: \.self) {
-          Text($0.singleMetric?.display.name ?? Copy.network).tag($0)
+      VStack(alignment: .leading, spacing: 8) {
+        Text(Copy.metric).font(.caption).foregroundStyle(.secondary)
+        ForEach(MonitorModule.allCases, id: \.self) { module in
+          Toggle(moduleTitle(module), isOn: moduleBinding(module))
         }
-      }.pickerStyle(.segmented)
+      }
       HStack {
         Toggle(Copy.iconOnly, isOn: $compact)
         Spacer()
@@ -32,5 +33,19 @@ struct SettingsBar: View {
         Button(Copy.quit) { NSApp.terminate(nil) }
       }
     }.controlSize(.small)
+  }
+
+  private func moduleBinding(_ module: MonitorModule) -> Binding<Bool> {
+    Binding(
+      get: { ModuleSelection(rawValue: moduleMask).contains(module) },
+      set: { enabled in
+        var selection = ModuleSelection(rawValue: moduleMask).intersection(.all)
+        selection.set(module, enabled: enabled)
+        moduleMask = selection.isEmpty ? module.selection.rawValue : selection.rawValue
+      })
+  }
+
+  private func moduleTitle(_ module: MonitorModule) -> String {
+    module.singleMetric?.display.name ?? Copy.network
   }
 }
