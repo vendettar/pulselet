@@ -1,11 +1,8 @@
 import Combine
 import Foundation
-import ServiceManagement
 
 @MainActor
 final class Meter: ObservableObject {
-  @Published var login = SMAppService.mainApp.status == .enabled
-  @Published var problem = ""
   @Published var samples: [PulseReading] = []
   init() {
     Thread.detachNewThread { [weak self] in
@@ -22,16 +19,5 @@ final class Meter: ObservableObject {
             Sampling.interval(UserDefaults.standard.integer(forKey: Preference.interval))))
       }
     }
-  }
-  func setLogin(_ on: Bool) {
-    do {
-      if on {
-        try SMAppService.mainApp.register()
-      } else {
-        try SMAppService.mainApp.unregister()
-      }
-      login = SMAppService.mainApp.status == .enabled
-      problem = on && !login ? "请在系统设置中允许登录项" : ""
-    } catch { problem = error.localizedDescription }
   }
 }

@@ -1,36 +1,80 @@
 use std::collections::HashMap;
 
-pub(super) fn rates(
-    old: &HashMap<String, (u64, u64)>,
-    new: &HashMap<String, (u64, u64)>,
-    secs: f64,
-) -> (f64, f64) {
-    if !secs.is_finite() || secs <= 0. || secs > 30. {
-        return (0., 0.);
-    }
-    new.iter()
-        .filter_map(|(name, (rx, tx))| {
-            let (a, b) = old.get(name)?;
-            Some((rx.saturating_sub(*a), tx.saturating_sub(*b)))
-        })
-        .fold((0., 0.), |(r, t), (x, y)| {
-            (r + x as f64 / secs, t + y as f64 / secs)
-        })
+#[derive(Default)]
+pub(super) struct Counters {
+    // Numeric en suffix avoids allocating interface names on every sample.
+    previous: HashMap<u32, (u64, u64)>,
+    next: HashMap<u32, (u64, u64)>,
 }
 
-#[test]
-fn invalid_intervals() {
-    let a = HashMap::from([("en0".into(), (0, 0))]);
-    let b = HashMap::from([("en0".into(), (100, 50))]);
-    for seconds in [0., -1., f64::NAN, f64::INFINITY, 31.] {
-        assert_eq!(rates(&a, &b, seconds), (0., 0.));
+impl Counters {
+    pub(super) fn update<'a>(
+        &mut self,
+        interfaces: impl Iterator<Item = (&'a str, u64, u64)>,
+        seconds: f64,
+    ) -> (f64, f64) {
+        self.next.clear();
+        let mut down = 0.;
+        let mut up = 0.;
+        for (name, rx, tx) in interfaces {
+            let Some(unit) = name
+                .strip_prefix("en")
+                .filter(|s| s.bytes().all(|b| b.is_ascii_digit()))
+                .and_then(|s| s.parse::<u32>().ok())
+            else {
+                continue;
+            };
+            self.next.insert(unit, (rx, tx));
+            if let Some(&(last_rx, last_tx)) = self.previous.get(&unit) {
+                down += rx.saturating_sub(last_rx) as f64;
+                up += tx.saturating_sub(last_tx) as f64;
+            }
+        }
+        std::mem::swap(&mut self.previous, &mut self.next);
+        if seconds > 0. && seconds <= 30. {
+            (down / seconds, up / seconds)
+        } else {
+            (0., 0.)
+        }
     }
 }
 
-#[test]
-fn network_changes() {
-    let a = HashMap::from([("en0".into(), (500, 100))]);
-    let b = HashMap::from([("en0".into(), (10, 300)), ("en1".into(), (800, 900))]);
-    assert_eq!(rates(&a, &b, 2.), (0., 100.));
-    assert_eq!(rates(&a, &b, 60.), (0., 0.));
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn invalid_intervals_reset_the_baseline() {
+        for seconds in [0., -1., f64::NAN, f64::INFINITY, 31.] {
+            let mut state = Counters::default();
+            state.update([("en0", 0, 0)].into_iter(), 1.);
+            assert_eq!(
+                state.update([("en0", 100, 50)].into_iter(), seconds),
+                (0., 0.)
+            );
+            assert_eq!(state.update([("en0", 120, 50)].into_iter(), 2.), (10., 0.));
+        }
+    }
+
+    #[test]
+    fn reset_and_reconnect() {
+        let mut state = Counters::default();
+        let first = [("en0", 500, 100)];
+        assert_eq!(state.update(first.into_iter(), 1.), (0., 0.));
+        let next = [("en0", 10, 300), ("en1", 800, 900)];
+        assert_eq!(state.update(next.into_iter(), 2.), (0., 100.));
+        state.update(std::iter::empty(), 1.);
+        assert_eq!(state.update(first.into_iter(), 1.), (0., 0.));
+    }
+
+    #[test]
+    fn sums_physical_interfaces_only() {
+        let mut state = Counters::default();
+        let names = ["en0", "en12", "lo0", "utun1", "en+5", "en"];
+        state.update(names.iter().map(|&n| (n, 0, 0)), 1.);
+        assert_eq!(
+            state.update(names.iter().map(|&n| (n, 30, 45)), 30.),
+            (2., 3.)
+        );
+    }
 }

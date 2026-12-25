@@ -15,7 +15,7 @@ def without_comments(text):
                   else ' ' + '\n' * m[0].count('\n'), text, flags=re.S)
 
 
-def check_bridge(rust, header):
+def render_bridge(rust):
     rust = without_comments(rust)
     layout = re.search(r'#\[repr\(C\)\]\s*pub struct PulseReading\s*\{([^}]*)}', rust)
     if not layout or not re.search(
@@ -32,6 +32,11 @@ def check_bridge(rust, header):
     expected = ('#pragma once\ntypedef struct {\n'
                 + ''.join(f'    double {name};\n' for name in fields)
                 + '} PulseReading;\nPulseReading pulse_read(void);')
+    return expected + '\n'
+
+
+def check_bridge(rust, header):
+    expected = render_bridge(rust)
     if without_comments(header).split() != expected.split():
         raise ValueError(f'include/Pulse.h: expected Rust layout and signature:\n{expected}')
 
@@ -39,7 +44,14 @@ def check_bridge(rust, header):
 def swift_issues(path, text):
     if not re.fullmatch(r'(?:(?:Model|Services|Views)/)?[^/]+\.swift', path):
         yield f'app/{path}: source outside supported build directories'
+    stable = path in {'Pulselet.swift', 'Views/Panel.swift', 'Views/SettingsBar.swift'}
     rules = [
+        (r'@(ObservedObject|StateObject)\s+(?:private\s+)?(?:let|var)\s+\w+\s*[:=]\s*Meter\b',
+         'keep sample subscriptions out of settings and the scene', stable),
+        (r'\.filter\s*\{[^{}]*\}\s*\.count\b', 'avoid allocating filtered arrays to count', True),
+        (r'\b(DateFormatter|NumberFormatter|JSONDecoder|Data\s*\(\s*contentsOf)\b',
+         'avoid setup or synchronous I/O in views', path.startswith('Views/')),
+        (r'\b(try!|fatalError\(|preconditionFailure\()', 'avoid runtime traps', True),
         (r'\bpulse_read\s*\(', 'sample only in Services/Meter.swift', path != 'Services/Meter.swift'),
         (r'@AppStorage\s*\(\s*"|forKey:\s*"', 'use Preference keys', True),
         (r'\b(SwiftUI|AppKit|Combine|ServiceManagement|UserDefaults|NSWorkspace)\b',
@@ -49,6 +61,8 @@ def swift_issues(path, text):
     ]
     for n, line in enumerate(without_comments(text).splitlines(), 1):
         code = re.sub(r'"(?:\\.|[^"\\])*"', '""', line)
+        if path != 'Model/Copy.swift' and re.search(r'[\u4e00-\u9fff]', line):
+            yield f'app/{path}:{n}: move Chinese copy to Model/Copy.swift'
         for pattern, message, active in rules:
             if active and re.search(pattern, code):
                 yield f'app/{path}:{n}: {message}'
@@ -68,6 +82,12 @@ def check_keys(source):
         raise ValueError('app/Model/Settings.swift: missing or duplicate preference keys')
 
 
+def unused_copy(catalog, consumers):
+    used = set(re.findall(r'\bCopy\.(\w+)', without_comments(consumers)))
+    declared = set(re.findall(r'static (?:let|func) (\w+)', without_comments(catalog)))
+    return declared - used
+
+
 def main():
     metadata = json.loads(subprocess.check_output(
         ['cargo', 'metadata', '--locked', '--no-deps', '--format-version', '1'], cwd=ROOT))
@@ -76,9 +96,15 @@ def main():
     check_bridge((ROOT / 'src/lib.rs').read_text(), (ROOT / 'include/Pulse.h').read_text())
     check_keys((ROOT / 'app/Model/Settings.swift').read_text())
     issues = []
+    consumers = []
     for file in sorted((ROOT / 'app').rglob('*.swift')):
         path = file.relative_to(ROOT / 'app').as_posix()
-        issues.extend(swift_issues(path, file.read_text()))
+        source = file.read_text()
+        issues.extend(swift_issues(path, source))
+        if path != 'Model/Copy.swift':
+            consumers.append(source)
+    unused = unused_copy((ROOT / 'app/Model/Copy.swift').read_text(), '\n'.join(consumers))
+    issues.extend(f'app/Model/Copy.swift: unused entry {key}' for key in sorted(unused))
     if issues:
         raise ValueError('\n'.join(issues))
 

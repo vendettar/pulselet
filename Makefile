@@ -28,3 +28,13 @@ fmt:
 
 hooks:
 	git config --local core.hooksPath .githooks
+
+.PHONY: ui
+ui: contracts
+	MACOSX_DEPLOYMENT_TARGET=13.0 cargo build --release --locked
+	swiftc -swift-version 6 -warnings-as-errors -import-objc-header include/Pulse.h app/*/*.swift tests/ui/main.swift target/release/libpulselet.a -framework IOKit -framework SystemConfiguration -framework CoreFoundation -framework Security -o target/check-ui
+	target/check-ui
+
+.PHONY: generate
+generate:
+	python3 -B scripts/generate.py

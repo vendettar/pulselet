@@ -51,6 +51,7 @@ mod macos {
     }
 
     fn cfstr(val: &'static str) -> CFStringRef {
+        // SAFETY: The static UTF-8 bytes outlive the no-copy CFString.
         unsafe {
             CFStringCreateWithBytesNoCopy(
                 kCFAllocatorDefault,
@@ -64,6 +65,7 @@ mod macos {
     }
 
     fn cfdict_get_val(dict: CFDictionaryRef, key: &'static str) -> Option<CFTypeRef> {
+        // SAFETY: Callers provide a live dictionary. The returned value is borrowed until its owner is released.
         unsafe {
             let key = cfstr(key);
             if key.is_null() {
@@ -81,6 +83,7 @@ mod macos {
     }
 
     fn read_gpu_utilization(service: io_registry_entry_t) -> Option<f32> {
+        // SAFETY: The service is retained by the caller. We check nested CF types before casting and release the properties after reading.
         unsafe {
             let mut props: CFMutableDictionaryRef = std::ptr::null_mut();
             let kr = IORegistryEntryCreateCFProperties(service, &mut props, kCFAllocatorDefault, 0);
@@ -123,6 +126,7 @@ mod macos {
 
     impl GpuSampler {
         pub fn new() -> Option<Self> {
+            // SAFETY: Matching consumes the dictionary. Release the iterator and transfer only the selected service to Self.
             unsafe {
                 let matching = IOServiceMatching(c"IOAccelerator".as_ptr());
                 if matching.is_null() {
@@ -160,6 +164,7 @@ mod macos {
 
     impl Drop for GpuSampler {
         fn drop(&mut self) {
+            // SAFETY: Self owns one live service reference, released exactly once here.
             unsafe {
                 IOObjectRelease(self.service);
             }

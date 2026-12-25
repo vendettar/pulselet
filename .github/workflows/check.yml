@@ -2,11 +2,44 @@ name: Quality
 on: [push, pull_request]
 permissions:
   contents: read
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  check:
+  contracts:
+    runs-on: ubuntu-latest
+    outputs:
+      macos: ${{ steps.scope.outputs.macos }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check whitespace and determine affected jobs
+        id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            git diff --check "$BASE" HEAD
+            git diff --name-only --no-renames -z "$BASE" HEAD | python3 -B scripts/scope.py >> "$GITHUB_OUTPUT"
+          else
+            echo "macos=true" >> "$GITHUB_OUTPUT"
+          fi
+      - run: make contracts tools generate
+      - run: git diff --exit-code -- include/
+
+  macos:
+    needs: contracts
+    if: needs.contracts.outputs.macos == 'true'
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - run: rustup update stable && rustup default stable
       - run: rustup component add rustfmt clippy
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cargo/registry
+          key: cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}
       - run: make check
+      - run: make ui

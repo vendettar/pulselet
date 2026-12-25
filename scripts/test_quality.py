@@ -46,3 +46,34 @@ class QualityTests(unittest.TestCase):
         text = '// pulse_read()\n/* Thread */\nText("UserDefaults")'
         self.assertFalse(list(swift_issues('Views/A.swift', text)))
         self.assertFalse(list(swift_issues('Services/Meter.swift', 'pulse_read()')))
+
+
+class PracticeTests(unittest.TestCase):
+    def test_refresh_scope(self):
+        code = '@ObservedObject var meter: Meter'
+        for path in ['Views/Panel.swift', 'Views/SettingsBar.swift', 'Pulselet.swift']:
+            self.assertTrue(list(swift_issues(path, code)))
+        self.assertFalse(list(swift_issues('Views/LiveReadings.swift', code)))
+
+    def test_hot_paths(self):
+        for code in ['items.filter { $0.active }.count', 'let f = DateFormatter()',
+                     'try! Data(contentsOf: url)']:
+            with self.subTest(code=code):
+                self.assertTrue(list(swift_issues('Views/Test.swift', code)))
+        self.assertFalse(list(swift_issues('Views/Test.swift', 'Text("DateFormatter()")')))
+
+    def test_copy(self):
+        from quality import unused_copy
+        self.assertTrue(list(swift_issues('Views/A.swift', 'Text("下载")')))
+        self.assertFalse(list(swift_issues('Model/Copy.swift', 'static let title = "下载"')))
+        self.assertEqual(unused_copy('static let title = "下载"', '// Copy.title'), {'title'})
+
+    def test_scope(self):
+        from scope import needs_macos
+        self.assertFalse(needs_macos(['README.md', 'docs/build.md']))
+        for changed in [[], ['README.md', 'app/Pulselet.swift'], ['unknown']]:
+            self.assertTrue(needs_macos(changed))
+
+    def test_generator(self):
+        from quality import render_bridge
+        self.assertEqual(render_bridge(RUST).split(), HEADER.split())

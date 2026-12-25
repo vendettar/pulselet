@@ -2,7 +2,7 @@
 mod disk;
 mod gpu;
 mod network;
-use std::{cell::RefCell, collections::HashMap, time::Instant};
+use std::{cell::RefCell, time::Instant};
 use sysinfo::{Networks, System};
 
 #[derive(Default)]
@@ -10,7 +10,7 @@ struct Monitor {
     system: System,
     nets: Networks,
     last: Option<Instant>,
-    previous: HashMap<String, (u64, u64)>,
+    counters: network::Counters,
     gpu: Option<gpu::GpuSampler>,
 }
 
@@ -37,14 +37,12 @@ impl Monitor {
             .last
             .replace(now)
             .map_or(0., |x| now.duration_since(x).as_secs_f64());
-        let next = self
-            .nets
-            .iter()
-            .filter(|(n, _)| n.starts_with("en") && n[2..].parse::<u32>().is_ok())
-            .map(|(n, d)| (n.clone(), (d.total_received(), d.total_transmitted())))
-            .collect();
-        let (rx, tx) = network::rates(&self.previous, &next, elapsed);
-        self.previous = next;
+        let (rx, tx) = self.counters.update(
+            self.nets
+                .iter()
+                .map(|(name, d)| (name.as_str(), d.total_received(), d.total_transmitted())),
+            elapsed,
+        );
         let (free, size) = disk::capacity();
         if self.gpu.is_none() {
             self.gpu = gpu::GpuSampler::new();

@@ -1,36 +1,33 @@
 import SwiftUI
 
 struct SettingsBar: View {
-  @ObservedObject var meter: Meter
-  @AppStorage(Preference.interval) var interval = 1
+  @StateObject private var loginItem = LoginItem()
   @AppStorage(Preference.metric) var metric = Metric.cpu
   @AppStorage(Preference.compact) var compact = false
   @AppStorage(Preference.alerts) var alerts = true
   var body: some View {
+    if !loginItem.problem.isEmpty { Text(loginItem.problem).foregroundStyle(.orange) }
     HStack {
       Menu {
-        Picker("菜单栏指标", selection: $metric) {
+        Picker(Copy.metric, selection: $metric) {
           ForEach(Metric.allCases, id: \.self) { Text($0.display.name).tag($0) }
         }
-        Toggle("只显示图标", isOn: $compact)
-        Toggle("高负载提醒", isOn: $alerts)
-        Picker("刷新间隔", selection: $interval) {
-          ForEach(Sampling.intervals, id: \.self) { Text("\($0) 秒").tag($0) }
-        }
+        Toggle(Copy.iconOnly, isOn: $compact)
+        Toggle(Copy.alerts, isOn: $alerts)
         Toggle(
-          "登录时启动",
+          Copy.login,
           isOn: Binding(
-            get: { meter.login },
-            set: meter.setLogin))
+            get: { loginItem.login },
+            set: loginItem.setLogin))
       } label: {
-        Label("设置", systemImage: "gearshape")
+        Label(Copy.settings, systemImage: "gearshape")
       }.fixedSize()
       Spacer()
-      Button("活动监视器") {
+      Button(Copy.activity) {
         NSWorkspace.shared.open(
           URL(fileURLWithPath: "/System/Applications/Utilities/Activity Monitor.app"))
       }
-      Button("退出") { NSApp.terminate(nil) }
+      Button(Copy.quit) { NSApp.terminate(nil) }
     }.controlSize(.small)
   }
 }

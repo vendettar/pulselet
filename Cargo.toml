@@ -1,6 +1,6 @@
 [package]
 name="pulselet"
-version="0.1.1"
+version="0.1.2"
 edition="2021"
 license="MIT"
 
@@ -16,3 +16,8 @@ libc="0.2"
 excessive_nesting = "deny"
 unwrap_used = "deny"
 expect_used = "deny"
+undocumented_unsafe_blocks = "deny"
+cognitive_complexity = "deny"
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
