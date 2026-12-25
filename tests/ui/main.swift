@@ -22,6 +22,21 @@ import SwiftUI
   precondition(meter.samples.count >= before + 2, "Sampling stalled")
 }
 
+@MainActor func verifyPosition(_ status: StatusController) {
+  guard let button = status.item.button, let anchor = button.window,
+    let view = status.popover.contentViewController?.view, let panel = view.window,
+    let screen = anchor.screen
+  else { fatalError("Missing status or panel window") }
+  let bar = anchor.convertToScreen(button.convert(button.bounds, to: nil))
+  // Measure visible content, excluding the popover shadow and arrow.
+  let content = panel.convertToScreen(view.convert(view.bounds, to: nil))
+  let gap = bar.minY - content.maxY
+  print("Anchor", bar, "content", content, "gap", gap)
+  precondition(content.height > 0 && gap >= -1 && gap <= 32, "Panel detached from menu bar")
+  precondition(content.minX <= bar.midX && content.maxX >= bar.midX)
+  precondition(screen.frame.contains(content), "Panel outside the status item's screen")
+}
+
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 app.finishLaunching()
@@ -51,22 +66,28 @@ status.apply(StatusContent(metric: .cpu, compact: true, alerts: true, reading: s
 RunLoop.main.run(until: Date().addingTimeInterval(0.02))
 precondition(button?.bounds.width == 32)
 precondition(status.item.length == 32 && button?.title == "")
-meter.start()
-RunLoop.main.run(until: Date().addingTimeInterval(0.6))
-
 status.popover.animates = false
+status.togglePanel()
+RunLoop.main.run(until: Date().addingTimeInterval(0.15))
+verifyPosition(status)
+meter.start()
+RunLoop.main.run(until: Date().addingTimeInterval(0.8))
+verifyPosition(status)
+status.togglePanel()
+RunLoop.main.run(until: Date().addingTimeInterval(0.1))
 status.togglePanel()
 RunLoop.main.run(until: Date().addingTimeInterval(1))
 guard let view = status.popover.contentViewController?.view,
   let interval = segments(in: view, count: Sampling.intervals.count),
   let metric = segments(in: view, count: Metric.allCases.count)
 else { fatalError("Missing live panel controls") }
-print("Panel", view.frame)
+verifyPosition(status)
 for index in Sampling.intervals.indices.reversed() {
   let selection = [Metric.cpu, .memory, .upload][index]
   choose(interval, index: index)
   choose(metric, index: selection.rawValue)
   waitForSamples(meter)
+  verifyPosition(status)
   precondition(status.popover.isShown && status.popover.contentViewController?.view === view)
   precondition(segments(in: view, count: Sampling.intervals.count) === interval)
   precondition(segments(in: view, count: Metric.allCases.count) === metric)

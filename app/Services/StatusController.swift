@@ -82,8 +82,10 @@ final class StatusController: NSObject, NSPopoverDelegate {
       return
     }
     guard let button = item.button else { return }
-    popover.contentViewController = NSHostingController(
-      rootView: Panel(meter: meter).defaultAppStorage(defaults))
+    let host = NSHostingController(rootView: Panel(meter: meter).defaultAppStorage(defaults))
+    popover.contentViewController = host
+    // AppKit anchors using the initial size. A zero-sized host can grow offscreen.
+    popover.contentSize = host.view.fittingSize
     popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
   }
 
